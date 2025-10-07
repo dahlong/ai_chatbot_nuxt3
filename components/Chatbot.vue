@@ -43,6 +43,7 @@
 
 <script setup>
 import { ref, onMounted, nextTick } from 'vue'
+import { marked } from 'marked'
 
 const messages = ref([])
 const userInput = ref('')
@@ -64,24 +65,7 @@ const scrollToBottom = () => {
   // Simple markdown renderer for assistant messages
 function renderMarkdown(text) {
   if (!text) return ''
-  // Escape HTML characters
-  let html = text
-    .replace(/&/g, '&')
-    .replace(/</g, '<')
-    .replace(/>/g, '>')
-  // Headings
-  html = html.replace(/^# (.*$)/gm, '<h1>$1</h1>')
-  html = html.replace(/^## (.*$)/gm, '<h2>$1</h2>')
-  html = html.replace(/^### (.*$)/gm, '<h3>$1</h3>')
-  // Bold
-  html = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-  // Italic
-  html = html.replace(/\*(.*?)\*/g, '<em>$1</em>')
-  // Inline code
-  html = html.replace(/`([^`]+)`/g, '<code>$1</code>')
-  // Line breaks
-  html = html.replace(/\n/g, '<br>')
-  return html
+  return marked.parse(text, { mangle: false, headerIds: false, headerPrefix: false })
 }
 
 const sendMessage = async () => {
@@ -132,7 +116,8 @@ if (!navigator.onLine) {
             messages: messages.value.map(msg => ({
               role: msg.role,
               content: msg.content
-            }))
+            })),
+            stream: true
           })
         })
         console.log('Fetch completed, response status:', response.status, 'ok:', response.ok);
@@ -142,21 +127,39 @@ if (!navigator.onLine) {
           throw new Error(`HTTP error! status: ${response.status}`)
         }
 
-        const data = await response.json()
-        console.log('API response data:', data)
-        const reply = data.choices?.[0]?.message?.content || data.choices?.[0]?.text || ''
-        console.log('Extracted reply:', reply)
-
-        // Simulate streaming typing effect
-        messages.value[assistantMessageIndex].content = ''
-        messages.value[assistantMessageIndex].typing = true
-        for (let i = 0; i < reply.length; i++) {
-          messages.value[assistantMessageIndex].content = renderMarkdown(reply.slice(0, i + 1))
-          scrollToBottom()
-          await new Promise(r => setTimeout(r, 30))
+messages.value[assistantMessageIndex].content = ''
+messages.value[assistantMessageIndex].typing = true
+const decoder = new TextDecoder('utf-8')
+const reader = response.body.getReader()
+let done = false
+while (!done) {
+  const { value, done: doneReading } = await reader.read()
+  done = doneReading
+  if (value) {
+    const chunk = decoder.decode(value, { stream: true })
+    const lines = chunk.split('\n')
+    for (const line of lines) {
+      const trimmed = line.trim()
+      if (trimmed.startsWith('data:')) {
+        const dataStr = trimmed.replace(/^data:\s*/, '')
+        if (dataStr === '[DONE]') {
+          done = true
+          break
         }
-        messages.value[assistantMessageIndex].typing = false
-        scrollToBottom()
+        try {
+          const parsed = JSON.parse(dataStr)
+          const delta = parsed.choices?.[0]?.delta?.content || parsed.choices?.[0]?.message?.content || ''
+          if (delta) {
+            messages.value[assistantMessageIndex].content = renderMarkdown(messages.value[assistantMessageIndex].content + delta)
+            scrollToBottom()
+          }
+        } catch (e) {}
+      }
+    }
+  }
+}
+messages.value[assistantMessageIndex].typing = false
+scrollToBottom()
       } catch (error) {
         console.error('Error:', error)
         if (error.name === 'TypeError' && error.message.includes('Failed to fetch')) {
@@ -178,6 +181,12 @@ onMounted(() => {
     content: 'Hello! How can I help you today?',
     typing: false
   })
+  // Add a test markdown message to verify rendering
+  // messages.value.push({
+  //   role: 'assistant',
+  //   content: '# Test Header\n**Bold Text**\n*Italic Text*\n`inline code`\n> Blockquote\n- List item 1\n- List item 2',
+  //   typing: false
+  // })
   scrollToBottom()
 })
 </script>
@@ -313,5 +322,36 @@ onMounted(() => {
   .message-content {
     max-width: 90%;
   }
+}
+/* Markdown styling */
+.chatbot-container table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1em 0;
+}
+.chatbot-container th,
+.chatbot-container td {
+  border: 1px solid #ddd;
+  padding: 0.5em;
+}
+.chatbot-container th {
+  background-color: #f0f0f0;
+}
+.chatbot-container blockquote {
+  border-left: 4px solid #ccc;
+  padding-left: 1em;
+  color: #555;
+  margin: 1em 0;
+}
+.chatbot-container pre {
+  background-color: #f6f8fa;
+  padding: 0.5em;
+  overflow-x: auto;
+  border-radius: 4px;
+}
+.chatbot-container code {
+  background-color: #eee;
+  padding: 0.2em 0.4em;
+  border-radius: 3px;
 }
 </style>

@@ -9,6 +9,8 @@
     "generate": "nuxt generate"
   },
   "dependencies": {
+    "markdown-it": "^13.0.0",
+    "marked": "^5.1.2",
     "nuxt": "^3.0.0"
   },
   "devDependencies": {
