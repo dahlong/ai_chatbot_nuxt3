@@ -138,6 +138,13 @@ const sendMessage = async () => {
             }
           } catch (e) {
             console.error('Error parsing JSON:', e)
+            // If parsing fails, append the raw data
+            if (data.trim() !== '') {
+              fullResponse += data
+              messages.value[assistantMessageIndex].content = fullResponse
+              messages.value[assistantMessageIndex].typing = false
+              scrollToBottom()
+            }
           }
         }
       }
@@ -145,7 +152,7 @@ const sendMessage = async () => {
   } catch (error) {
     console.error('Error:', error)
     // Show user-friendly error message
-    messages.value[assistantMessageIndex].content = 'Sorry, I encountered an error connecting to the AI service. Please check your connection and try again.'
+    messages.value[assistantMessageIndex].content = 'Sorry, I encountered an error connecting to the AI service. Please check your connection and try again.';
     messages.value[assistantMessageIndex].typing = false
   } finally {
     isSending.value = false
