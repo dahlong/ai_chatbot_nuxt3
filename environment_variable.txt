@@ -1,8 +1,0 @@
-# Mac/Linux:
-export OPENAI_API_BASE=https://inner-medusa.genai.nchc.org.tw/
-export OPENAI_API_KEY=sk-cVhBdklL_3hHuJE6tVGpyA
-aider  --model litellm_proxy/gpt-oss-120b
-
-export OLLAMA_API_BASE=https://inner-medusa.genai.nchc.org.tw/
-export OLLAMA_API_KEY=sk-cVhBdklL_3hHuJE6tVGpyA
-export OLLAMA_API_KEY=sk-t_hL-Xz5pux7hSDCvD62Kg

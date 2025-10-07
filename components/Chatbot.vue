@@ -44,6 +44,7 @@
 <script setup>
 import { ref, onMounted, nextTick } from 'vue'
 import { marked } from 'marked'
+marked.setOptions({ breaks: true })
 
 const messages = ref([])
 const userInput = ref('')
@@ -149,17 +150,18 @@ while (!done) {
         try {
           const parsed = JSON.parse(dataStr)
           const delta = parsed.choices?.[0]?.delta?.content || parsed.choices?.[0]?.message?.content || ''
-          if (delta) {
-            messages.value[assistantMessageIndex].content = renderMarkdown(messages.value[assistantMessageIndex].content + delta)
-            scrollToBottom()
-          }
+            if (delta) {
+              messages.value[assistantMessageIndex].content += delta
+              scrollToBottom()
+            }
         } catch (e) {}
       }
     }
   }
 }
-messages.value[assistantMessageIndex].typing = false
-scrollToBottom()
+        messages.value[assistantMessageIndex].content = renderMarkdown(messages.value[assistantMessageIndex].content)
+        messages.value[assistantMessageIndex].typing = false
+        scrollToBottom()
       } catch (error) {
         console.error('Error:', error)
         if (error.name === 'TypeError' && error.message.includes('Failed to fetch')) {
@@ -353,5 +355,23 @@ onMounted(() => {
   background-color: #eee;
   padding: 0.2em 0.4em;
   border-radius: 3px;
+}
+
+/* Additional markdown element styling */
+.chatbot-container h1,
+.chatbot-container h2,
+.chatbot-container h3,
+.chatbot-container h4,
+.chatbot-container h5,
+.chatbot-container h6 {
+  margin: 0.5em 0;
+  font-weight: bold;
+}
+.chatbot-container ul,
+.chatbot-container ol {
+  margin-left: 1.5em;
+}
+.chatbot-container li {
+  margin: 0.2em 0;
 }
 </style>
