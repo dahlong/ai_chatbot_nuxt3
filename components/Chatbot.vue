@@ -50,7 +50,7 @@ const messagesContainer = ref(null)
 
 // Configuration - replace with your actual values
 const baseUrl = 'https://inner-medusa.genai.nchc.org.tw' // LiteLLM base URL
-const apiKey = 'sk-cVhBdklL_3hHuJE6tVGpyA' // Your API key
+const apiKey = 'sk-99rss8ZqCoe9321wXcXceg' // Your API key
 
 const scrollToBottom = () => {
   nextTick(() => {
@@ -91,7 +91,7 @@ const sendMessage = async () => {
         'Authorization': `Bearer ${apiKey}`
       },
       body: JSON.stringify({
-        model: 'gpt-3.5-turbo', // or your preferred model
+        model: 'iLinda-o1', // or your preferred model
         messages: messages.value.map(msg => ({
           role: msg.role,
           content: msg.content
