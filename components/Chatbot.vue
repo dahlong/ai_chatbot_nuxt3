@@ -152,7 +152,11 @@ const sendMessage = async () => {
   } catch (error) {
     console.error('Error:', error)
     // Show user-friendly error message
-    messages.value[assistantMessageIndex].content = 'Sorry, I encountered an error connecting to the AI service. Please check your connection and try again.';
+    if (error.name === 'TypeError' && error.message.includes('Failed to fetch')) {
+      messages.value[assistantMessageIndex].content = 'Sorry, I couldn\'t connect to the AI service. Please check your internet connection and try again.';
+    } else {
+      messages.value[assistantMessageIndex].content = 'Sorry, I encountered an error. Please try again.';
+    }
     messages.value[assistantMessageIndex].typing = false
   } finally {
     isSending.value = false
