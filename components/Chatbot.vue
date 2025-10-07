@@ -11,12 +11,13 @@
         :class="['message', message.role]"
       >
         <div class="message-content">
-          <span v-if="message.role === 'assistant'" class="typing-indicator" v-show="message.typing">
-            <span class="typing-dot"></span>
-            <span class="typing-dot"></span>
-            <span class="typing-dot"></span>
-          </span>
-          <span v-else>{{ message.content }}</span>
+        <span v-if="message.role === 'assistant' && message.typing" class="typing-indicator">
+          <span class="typing-dot"></span>
+          <span class="typing-dot"></span>
+          <span class="typing-dot"></span>
+        </span>
+        <span v-if="message.role === 'assistant'" v-html="renderMarkdown(message.content)"></span>
+        <span v-else>{{ message.content }}</span>
         </div>
       </div>
     </div>
@@ -60,8 +61,41 @@ const scrollToBottom = () => {
   })
 }
 
+  // Simple markdown renderer for assistant messages
+function renderMarkdown(text) {
+  if (!text) return ''
+  // Escape HTML characters
+  let html = text
+    .replace(/&/g, '&')
+    .replace(/</g, '<')
+    .replace(/>/g, '>')
+  // Headings
+  html = html.replace(/^# (.*$)/gm, '<h1>$1</h1>')
+  html = html.replace(/^## (.*$)/gm, '<h2>$1</h2>')
+  html = html.replace(/^### (.*$)/gm, '<h3>$1</h3>')
+  // Bold
+  html = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+  // Italic
+  html = html.replace(/\*(.*?)\*/g, '<em>$1</em>')
+  // Inline code
+  html = html.replace(/`([^`]+)`/g, '<code>$1</code>')
+  // Line breaks
+  html = html.replace(/\n/g, '<br>')
+  return html
+}
+
 const sendMessage = async () => {
+  console.log('sendMessage invoked')
   if (!userInput.value.trim() || isSending.value) return
+if (!navigator.onLine) {
+  messages.value.push({
+    role: 'assistant',
+    content: 'No internet connection. Please check your network and try again.',
+    typing: false
+  });
+  isSending.value = false;
+  return;
+}
 
   // Add user message
   const userMessage = {
@@ -82,86 +116,59 @@ const sendMessage = async () => {
   messages.value.push(assistantMessage)
   scrollToBottom()
 
-  try {
-    // Call LiteLLM API with streaming
-    const response = await fetch(`${baseUrl}/v1/chat/completions`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${apiKey}`
-      },
-      body: JSON.stringify({
-        model: 'iLinda-o1', // or your preferred model
-        messages: messages.value.map(msg => ({
-          role: msg.role,
-          content: msg.content
-        })),
-        stream: true
-      })
-    })
+      const assistantMessageIndex = messages.value.length - 1
+      try {
+        console.log('Sending request to', `${baseUrl}/v1/chat/completions`);
+        const response = await fetch(`${baseUrl}/v1/chat/completions`, {
+          method: 'POST',
+          mode: 'cors',
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'Authorization': `Bearer ${apiKey}`
+          },
+          body: JSON.stringify({
+            model: 'iLinda-o1',
+            messages: messages.value.map(msg => ({
+              role: msg.role,
+              content: msg.content
+            }))
+          })
+        })
+        console.log('Fetch completed, response status:', response.status, 'ok:', response.ok);
 
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`)
-    }
-
-    // Process streaming response
-    const reader = response.body.getReader()
-    const decoder = new TextDecoder()
-    let assistantMessageIndex = messages.value.length - 1
-    let fullResponse = ''
-
-    while (true) {
-      const { done, value } = await reader.read()
-      
-      if (done) break
-      
-      const chunk = decoder.decode(value)
-      const lines = chunk.split('\n')
-      
-      for (const line of lines) {
-        if (line.startsWith('data: ')) {
-          const data = line.slice(6)
-          
-          if (data === '[DONE]') {
-            break
-          }
-          
-          try {
-            const parsed = JSON.parse(data)
-            const delta = parsed.choices[0]?.delta?.content
-            
-            if (delta) {
-              fullResponse += delta
-              messages.value[assistantMessageIndex].content = fullResponse
-              messages.value[assistantMessageIndex].typing = false
-              scrollToBottom()
-            }
-          } catch (e) {
-            console.error('Error parsing JSON:', e)
-            // If parsing fails, append the raw data
-            if (data.trim() !== '') {
-              fullResponse += data
-              messages.value[assistantMessageIndex].content = fullResponse
-              messages.value[assistantMessageIndex].typing = false
-              scrollToBottom()
-            }
-          }
+        if (!response.ok) {
+          console.error('Fetch error, status:', response.status);
+          throw new Error(`HTTP error! status: ${response.status}`)
         }
+
+        const data = await response.json()
+        console.log('API response data:', data)
+        const reply = data.choices?.[0]?.message?.content || data.choices?.[0]?.text || ''
+        console.log('Extracted reply:', reply)
+
+        // Simulate streaming typing effect
+        messages.value[assistantMessageIndex].content = ''
+        messages.value[assistantMessageIndex].typing = true
+        for (let i = 0; i < reply.length; i++) {
+          messages.value[assistantMessageIndex].content = renderMarkdown(reply.slice(0, i + 1))
+          scrollToBottom()
+          await new Promise(r => setTimeout(r, 30))
+        }
+        messages.value[assistantMessageIndex].typing = false
+        scrollToBottom()
+      } catch (error) {
+        console.error('Error:', error)
+        if (error.name === 'TypeError' && error.message.includes('Failed to fetch')) {
+          messages.value[assistantMessageIndex].content = 'Sorry, I couldn\'t connect to the AI service. Please check your internet connection and try again.'
+        } else {
+          messages.value[assistantMessageIndex].content = 'Sorry, I encountered an error. Please try again.'
+        }
+        messages.value[assistantMessageIndex].typing = false
+      } finally {
+        isSending.value = false
+        scrollToBottom()
       }
-    }
-  } catch (error) {
-    console.error('Error:', error)
-    // Show user-friendly error message
-    if (error.name === 'TypeError' && error.message.includes('Failed to fetch')) {
-      messages.value[assistantMessageIndex].content = 'Sorry, I couldn\'t connect to the AI service. Please check your internet connection and try again.';
-    } else {
-      messages.value[assistantMessageIndex].content = 'Sorry, I encountered an error. Please try again.';
-    }
-    messages.value[assistantMessageIndex].typing = false
-  } finally {
-    isSending.value = false
-    scrollToBottom()
-  }
 }
 
 onMounted(() => {
