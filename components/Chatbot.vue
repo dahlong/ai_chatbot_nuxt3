@@ -49,8 +49,8 @@ const isSending = ref(false)
 const messagesContainer = ref(null)
 
 // Configuration - replace with your actual values
-const baseUrl = 'http://localhost:4000' // LiteLLM base URL
-const apiKey = 'your-api-key-here' // Your API key
+const baseUrl = 'https://inner-medusa.genai.nchc.org.tw' // LiteLLM base URL
+const apiKey = 'sk-cVhBdklL_3hHuJE6tVGpyA' // Your API key
 
 const scrollToBottom = () => {
   nextTick(() => {
