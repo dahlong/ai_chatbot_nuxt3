@@ -53,7 +53,7 @@ const messagesContainer = ref(null)
 
 // Configuration - replace with your actual values
 const baseUrl = 'https://inner-medusa.genai.nchc.org.tw' // LiteLLM base URL
-const apiKey = 'sk-99rss8ZqCoe9321wXcXceg' // Your API key
+const apiKey = import.meta.env.VITE_API_KEY // Your API key from .env
 
 const scrollToBottom = () => {
   nextTick(() => {
