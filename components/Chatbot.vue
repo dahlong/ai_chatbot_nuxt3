@@ -144,7 +144,8 @@ const sendMessage = async () => {
     }
   } catch (error) {
     console.error('Error:', error)
-    messages.value[assistantMessageIndex].content = 'Sorry, I encountered an error. Please try again.'
+    // Show user-friendly error message
+    messages.value[assistantMessageIndex].content = 'Sorry, I encountered an error connecting to the AI service. Please check your connection and try again.'
     messages.value[assistantMessageIndex].typing = false
   } finally {
     isSending.value = false
